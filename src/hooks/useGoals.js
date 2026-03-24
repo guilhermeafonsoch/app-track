@@ -45,7 +45,7 @@ export function useGoals() {
     saveGoals(goals);
   }, [goals]);
 
-  function addGoal({ name, description, type, unit }) {
+  function addGoal({ name, description, type, unit, category, deadline, target }) {
     if (!VALID_TYPES.includes(type)) return null;
 
     const newGoal = {
@@ -54,11 +54,33 @@ export function useGoals() {
       description: String(description).slice(0, 500),
       type,
       unit: String(unit || '').slice(0, 20),
+      category: category || 'other',
+      deadline: deadline || null,
+      target: type === 'percentage' ? (Number(target) || 100) : null,
       createdAt: new Date().toISOString(),
       progress: initProgress(type),
+      reminders: false,
     };
     setGoals((prev) => [...prev, newGoal]);
     return newGoal;
+  }
+
+  function editGoal(goalId, updates) {
+    setGoals((prev) =>
+      prev.map((g) => {
+        if (g.id !== goalId) return g;
+        return {
+          ...g,
+          name: updates.name !== undefined ? String(updates.name).slice(0, 100) : g.name,
+          description: updates.description !== undefined ? String(updates.description).slice(0, 500) : g.description,
+          unit: updates.unit !== undefined ? String(updates.unit).slice(0, 20) : g.unit,
+          category: updates.category || g.category,
+          deadline: updates.deadline !== undefined ? updates.deadline : g.deadline,
+          target: updates.target !== undefined ? (Number(updates.target) || g.target) : g.target,
+          reminders: updates.reminders !== undefined ? updates.reminders : g.reminders,
+        };
+      })
+    );
   }
 
   function updateProgress(goalId, value) {
@@ -74,15 +96,45 @@ export function useGoals() {
     setGoals((prev) => prev.filter((g) => g.id !== goalId));
   }
 
-  return { goals, addGoal, updateProgress, deleteGoal };
+  function exportGoals() {
+    const data = JSON.stringify(goals, null, 2);
+    const blob = new Blob([data], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `track-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function importGoals(jsonString) {
+    try {
+      const parsed = JSON.parse(jsonString);
+      if (!Array.isArray(parsed)) return false;
+      const valid = parsed.filter(isValidGoal);
+      if (valid.length === 0) return false;
+      setGoals((prev) => {
+        const existingIds = new Set(prev.map((g) => g.id));
+        const newGoals = valid.filter((g) => !existingIds.has(g.id));
+        return [...prev, ...newGoals];
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  return { goals, addGoal, editGoal, updateProgress, deleteGoal, exportGoals, importGoals };
 }
 
 function initProgress(type) {
   switch (type) {
     case 'days':
-      return { streak: 0, lastCheckin: null };
+      return { streak: 0, lastCheckin: null, checkins: [] };
     case 'numerical':
       return { total: 0, entries: [] };
+    case 'percentage':
+      return { current: 0, entries: [] };
     case 'yesno':
       return { completed: false, history: [] };
     default:
@@ -104,12 +156,21 @@ function applyProgress(goal, value) {
   switch (goal.type) {
     case 'days': {
       if (p.lastCheckin === today) return p;
-      return { streak: (Number(p.streak) || 0) + 1, lastCheckin: today };
+      const checkins = trimHistory([...(p.checkins || []), today]);
+      return { streak: (Number(p.streak) || 0) + 1, lastCheckin: today, checkins };
     }
     case 'numerical': {
       const num = Number(value) || 0;
       return {
         total: (Number(p.total) || 0) + num,
+        entries: trimHistory([...(p.entries || []), { date: today, value: num }]),
+      };
+    }
+    case 'percentage': {
+      const num = Number(value) || 0;
+      const newCurrent = Math.min((Number(p.current) || 0) + num, goal.target || 100);
+      return {
+        current: newCurrent,
         entries: trimHistory([...(p.entries || []), { date: today, value: num }]),
       };
     }
