@@ -12,7 +12,6 @@ export function useTheme() {
   const [theme, setTheme] = useState(getInitialTheme);
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem(STORAGE_KEY, theme);
   }, [theme]);
 
@@ -20,5 +19,8 @@ export function useTheme() {
     setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
   }
 
-  return { theme, toggleTheme };
+  // Map to Carbon theme tokens
+  const carbonTheme = theme === 'dark' ? 'g100' : 'g10';
+
+  return { theme, carbonTheme, toggleTheme };
 }

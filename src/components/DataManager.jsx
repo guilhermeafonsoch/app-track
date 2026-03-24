@@ -1,4 +1,6 @@
 import { useRef } from 'react';
+import { Button, Tile, Stack } from '@carbon/react';
+import { ArrowLeft, Download, Upload } from '@carbon/react/icons';
 
 export default function DataManager({ onExport, onImport, onBack }) {
   const fileRef = useRef(null);
@@ -20,37 +22,37 @@ export default function DataManager({ onExport, onImport, onBack }) {
   }
 
   return (
-    <div className="data-manager">
-      <button className="btn btn-back" onClick={onBack}>
-        ← Voltar
-      </button>
+    <div className="data-view">
+      <Button kind="ghost" renderIcon={ArrowLeft} onClick={onBack} className="back-btn">
+        Voltar
+      </Button>
 
-      <h2 className="dashboard-title">Dados</h2>
+      <h2 className="section-title">Dados</h2>
 
-      <div className="data-section">
-        <div className="data-card">
-          <h3>Exportar backup</h3>
+      <Stack gap={5}>
+        <Tile className="data-tile">
+          <h4>Exportar backup</h4>
           <p>Baixe todas as suas metas como arquivo JSON.</p>
-          <button className="btn btn-primary" onClick={onExport}>
+          <Button kind="primary" renderIcon={Download} onClick={onExport}>
             Exportar JSON
-          </button>
-        </div>
+          </Button>
+        </Tile>
 
-        <div className="data-card">
-          <h3>Importar backup</h3>
-          <p>Restaure metas a partir de um arquivo JSON exportado anteriormente. Metas duplicadas (mesmo ID) serao ignoradas.</p>
-          <label className="btn btn-secondary file-label">
+        <Tile className="data-tile">
+          <h4>Importar backup</h4>
+          <p>Restaure metas a partir de um arquivo JSON. Metas duplicadas (mesmo ID) serao ignoradas.</p>
+          <Button kind="tertiary" renderIcon={Upload} onClick={() => fileRef.current?.click()}>
             Selecionar arquivo
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".json,application/json"
-              onChange={handleImport}
-              hidden
-            />
-          </label>
-        </div>
-      </div>
+          </Button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".json,application/json"
+            onChange={handleImport}
+            hidden
+          />
+        </Tile>
+      </Stack>
     </div>
   );
 }

@@ -1,12 +1,27 @@
 import { useState } from 'react';
+import {
+  Button,
+  Search,
+  Select,
+  SelectItem,
+  Tag,
+  Tile,
+  ClickableTile,
+  ProgressBar,
+  Stack,
+} from '@carbon/react';
+import { Add, TrashCan } from '@carbon/react/icons';
 import { GOAL_TYPES, CATEGORIES, SORT_OPTIONS } from '../utils/goalTypes';
 
 const typeIcons = { days: '🔥', numerical: '📊', percentage: '📈', yesno: '✅' };
 const VALID_TYPES = Object.keys(GOAL_TYPES);
 
-function safeTypeClass(type) {
-  return VALID_TYPES.includes(type) ? type : 'unknown';
-}
+const typeTagColor = {
+  days: 'purple',
+  numerical: 'teal',
+  percentage: 'warm-gray',
+  yesno: 'green',
+};
 
 function getDeadlineInfo(deadline) {
   if (!deadline) return null;
@@ -14,10 +29,10 @@ function getDeadlineInfo(deadline) {
   now.setHours(0, 0, 0, 0);
   const dl = new Date(deadline + 'T00:00:00');
   const diff = Math.ceil((dl - now) / (1000 * 60 * 60 * 24));
-  if (diff < 0) return { text: 'Expirado', cls: 'deadline-expired' };
-  if (diff === 0) return { text: 'Hoje!', cls: 'deadline-today' };
-  if (diff <= 3) return { text: `${diff}d restantes`, cls: 'deadline-soon' };
-  return { text: `${diff}d restantes`, cls: 'deadline-ok' };
+  if (diff < 0) return { text: 'Expirado', type: 'red' };
+  if (diff === 0) return { text: 'Hoje!', type: 'red' };
+  if (diff <= 3) return { text: `${diff}d`, type: 'warm-gray' };
+  return { text: `${diff}d`, type: 'cool-gray' };
 }
 
 function getProgressValue(goal) {
@@ -50,21 +65,15 @@ function progressSummary(goal) {
 function sortGoals(goals, sortBy) {
   const sorted = [...goals];
   switch (sortBy) {
-    case 'oldest':
-      return sorted.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    case 'alpha':
-      return sorted.sort((a, b) => a.name.localeCompare(b.name));
-    case 'type':
-      return sorted.sort((a, b) => a.type.localeCompare(b.type));
-    case 'progress':
-      return sorted.sort((a, b) => getProgressValue(b) - getProgressValue(a));
-    case 'newest':
-    default:
-      return sorted.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    case 'oldest': return sorted.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    case 'alpha': return sorted.sort((a, b) => a.name.localeCompare(b.name));
+    case 'type': return sorted.sort((a, b) => a.type.localeCompare(b.type));
+    case 'progress': return sorted.sort((a, b) => getProgressValue(b) - getProgressValue(a));
+    default: return sorted.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 }
 
-export default function GoalList({ goals, onSelect, onDelete }) {
+export default function GoalList({ goals, onSelect, onDelete, onAdd }) {
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
@@ -84,9 +93,12 @@ export default function GoalList({ goals, onSelect, onDelete }) {
   if (goals.length === 0) {
     return (
       <div className="empty-state">
-        <span className="empty-state-icon">🚀</span>
+        <div className="empty-state-icon">🚀</div>
         <h3>Comece sua jornada</h3>
         <p>Adicione sua primeira meta e acompanhe seu progresso dia a dia.</p>
+        <Button kind="primary" renderIcon={Add} onClick={onAdd} style={{ marginTop: '1.5rem' }}>
+          Criar primeira meta
+        </Button>
       </div>
     );
   }
@@ -104,48 +116,57 @@ export default function GoalList({ goals, onSelect, onDelete }) {
   )];
 
   return (
-    <div className="goal-list-wrapper">
+    <Stack gap={5}>
+      {/* Toolbar */}
       <div className="list-toolbar">
-        <input
-          type="text"
-          className="search-input"
+        <Search
+          id="goal-search"
+          labelText="Buscar"
           placeholder="Buscar metas..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          size="md"
+          closeButtonLabelText="Limpar"
         />
-        <select
-          className="sort-select"
+        <Select
+          id="goal-sort"
+          labelText="Ordenar"
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value)}
+          hideLabel
+          size="md"
+          className="sort-select"
         >
           {Object.values(SORT_OPTIONS).map((s) => (
-            <option key={s.key} value={s.key}>{s.label}</option>
+            <SelectItem key={s.key} value={s.key} text={s.label} />
           ))}
-        </select>
+        </Select>
       </div>
 
+      {/* Category filters */}
       {categoryTabs.length > 2 && (
         <div className="category-tabs">
           {categoryTabs.map((c) => (
-            <button
+            <Tag
               key={c.key}
-              className={`category-tab ${categoryFilter === c.key ? 'active' : ''}`}
+              type={categoryFilter === c.key ? 'blue' : 'cool-gray'}
               onClick={() => setCategoryFilter(c.key)}
+              className="category-tag"
             >
               {c.icon} {c.label}
-            </button>
+            </Tag>
           ))}
         </div>
       )}
 
+      {/* Goal cards */}
       {filtered.length === 0 ? (
-        <div className="empty-state" style={{ padding: '40px 20px' }}>
+        <Tile className="empty-filter">
           <p>Nenhuma meta encontrada.</p>
-        </div>
+        </Tile>
       ) : (
-        <ul className="goal-list">
+        <div className="goal-grid">
           {filtered.map((goal) => {
-            const cls = safeTypeClass(goal.type);
             const dl = getDeadlineInfo(goal.deadline);
             const cat = CATEGORIES[goal.category] || CATEGORIES.other;
             const pct = goal.type === 'percentage' && goal.target
@@ -153,48 +174,61 @@ export default function GoalList({ goals, onSelect, onDelete }) {
               : null;
 
             return (
-              <li key={goal.id} className={`goal-card type-${cls}`} onClick={() => onSelect(goal.id)}>
-                <div className="goal-card-header">
-                  <div className="goal-card-badges">
-                    <span className={`badge badge-${cls}`}>
-                      {typeIcons[goal.type] || '📌'} {GOAL_TYPES[goal.type]?.label || goal.type}
-                    </span>
-                    <span className="badge badge-category">{cat.icon} {cat.label}</span>
+              <ClickableTile
+                key={goal.id}
+                className="goal-tile"
+                onClick={() => onSelect(goal.id)}
+              >
+                <div className="goal-tile-header">
+                  <div className="goal-tile-tags">
+                    <Tag type={typeTagColor[goal.type] || 'gray'} size="sm">
+                      {typeIcons[goal.type]} {GOAL_TYPES[goal.type]?.label}
+                    </Tag>
+                    <Tag type="cool-gray" size="sm">
+                      {cat.icon} {cat.label}
+                    </Tag>
+                    {dl && <Tag type={dl.type} size="sm">{dl.text}</Tag>}
                   </div>
-                  <button
-                    className="btn-icon btn-delete"
+                  <Button
+                    kind="ghost"
+                    size="sm"
+                    hasIconOnly
+                    renderIcon={TrashCan}
+                    iconDescription="Excluir"
                     onClick={(e) => handleDelete(e, goal.id)}
-                    title="Excluir meta"
-                  >
-                    ×
-                  </button>
+                    className="delete-btn"
+                  />
                 </div>
-                <h3>{goal.name}</h3>
-                {goal.description && <p className="goal-desc">{goal.description}</p>}
-
-                {pct !== null && (
-                  <div className="progress-bar-wrapper">
-                    <div className="progress-bar">
-                      <div
-                        className="progress-bar-fill"
-                        style={{ width: `${Math.min(pct, 100)}%` }}
-                      />
-                    </div>
-                    <span className="progress-bar-label">{pct}%</span>
-                  </div>
+                <h4 className="goal-tile-name">{goal.name}</h4>
+                {goal.description && (
+                  <p className="goal-tile-desc">{goal.description}</p>
                 )}
-
-                <div className="goal-card-footer">
-                  <div className={`goal-progress type-${cls}`}>
-                    {progressSummary(goal)}
-                  </div>
-                  {dl && <span className={`deadline-badge ${dl.cls}`}>{dl.text}</span>}
-                </div>
-              </li>
+                {pct !== null && (
+                  <ProgressBar
+                    label=""
+                    value={Math.min(pct, 100)}
+                    size="small"
+                    className="goal-tile-progress-bar"
+                  />
+                )}
+                <p className={`goal-tile-progress type-${VALID_TYPES.includes(goal.type) ? goal.type : 'unknown'}`}>
+                  {progressSummary(goal)}
+                </p>
+              </ClickableTile>
             );
           })}
-        </ul>
+        </div>
       )}
-    </div>
+
+      {/* FAB */}
+      <Button
+        kind="primary"
+        renderIcon={Add}
+        className="fab-button"
+        onClick={onAdd}
+      >
+        Nova Meta
+      </Button>
+    </Stack>
   );
 }

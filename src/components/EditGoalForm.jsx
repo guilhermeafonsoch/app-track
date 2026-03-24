@@ -1,4 +1,16 @@
 import { useState } from 'react';
+import {
+  TextInput,
+  TextArea,
+  Select,
+  SelectItem,
+  NumberInput,
+  DatePicker,
+  DatePickerInput,
+  Button,
+  Stack,
+  Tile,
+} from '@carbon/react';
 import { CATEGORIES } from '../utils/goalTypes';
 
 const categoryOptions = Object.values(CATEGORIES).filter((c) => c.key !== 'all');
@@ -9,7 +21,7 @@ export default function EditGoalForm({ goal, onSave, onCancel }) {
   const [unit, setUnit] = useState(goal.unit || '');
   const [category, setCategory] = useState(goal.category || 'other');
   const [deadline, setDeadline] = useState(goal.deadline || '');
-  const [target, setTarget] = useState(goal.target || '');
+  const [target, setTarget] = useState(goal.target || 100);
 
   function handleSubmit(e) {
     e.preventDefault();
@@ -25,80 +37,84 @@ export default function EditGoalForm({ goal, onSave, onCancel }) {
   }
 
   return (
-    <form className="add-goal-form" onSubmit={handleSubmit}>
-      <h2>Editar Meta</h2>
-
-      <label>
-        Nome
-        <input
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-          maxLength={100}
-        />
-      </label>
-
-      <label>
-        Descricao
-        <textarea
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          rows={3}
-          maxLength={500}
-        />
-      </label>
-
-      <label>
-        Categoria
-        <select value={category} onChange={(e) => setCategory(e.target.value)}>
-          {categoryOptions.map((c) => (
-            <option key={c.key} value={c.key}>
-              {c.icon} {c.label}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      {(goal.type === 'numerical' || goal.type === 'percentage') && (
-        <label>
-          Unidade
-          <input
-            type="text"
-            value={unit}
-            onChange={(e) => setUnit(e.target.value)}
-            maxLength={20}
+    <Tile className="form-tile">
+      <h2 className="form-title">Editar Meta</h2>
+      <form onSubmit={handleSubmit}>
+        <Stack gap={6}>
+          <TextInput
+            id="edit-name"
+            labelText="Nome"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+            maxLength={100}
           />
-        </label>
-      )}
 
-      {goal.type === 'percentage' && (
-        <label>
-          Valor alvo
-          <input
-            type="number"
-            value={target}
-            onChange={(e) => setTarget(e.target.value)}
-            min="1"
+          <TextArea
+            id="edit-desc"
+            labelText="Descricao"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            rows={3}
+            maxLength={500}
           />
-        </label>
-      )}
 
-      <label>
-        Prazo
-        <input
-          type="date"
-          value={deadline}
-          onChange={(e) => setDeadline(e.target.value)}
-        />
-      </label>
+          <Select
+            id="edit-category"
+            labelText="Categoria"
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+          >
+            {categoryOptions.map((c) => (
+              <SelectItem key={c.key} value={c.key} text={`${c.icon} ${c.label}`} />
+            ))}
+          </Select>
 
-      <div className="form-actions">
-        <button type="submit" className="btn btn-primary">Salvar</button>
-        <button type="button" className="btn btn-secondary" onClick={onCancel}>
-          Cancelar
-        </button>
-      </div>
-    </form>
+          {(goal.type === 'numerical' || goal.type === 'percentage') && (
+            <TextInput
+              id="edit-unit"
+              labelText="Unidade"
+              value={unit}
+              onChange={(e) => setUnit(e.target.value)}
+              maxLength={20}
+            />
+          )}
+
+          {goal.type === 'percentage' && (
+            <NumberInput
+              id="edit-target"
+              label="Valor alvo"
+              value={target}
+              onChange={(e, { value }) => setTarget(value)}
+              min={1}
+              step={1}
+            />
+          )}
+
+          <DatePicker
+            datePickerType="single"
+            value={deadline ? new Date(deadline + 'T00:00:00') : undefined}
+            onChange={([date]) => {
+              if (date) {
+                setDeadline(new Date(date).toISOString().slice(0, 10));
+              } else {
+                setDeadline('');
+              }
+            }}
+          >
+            <DatePickerInput
+              id="edit-deadline"
+              labelText="Prazo"
+              placeholder="dd/mm/yyyy"
+            />
+          </DatePicker>
+
+          <div className="form-actions">
+            <Button type="submit" kind="primary">Salvar</Button>
+            <Button kind="secondary" onClick={onCancel}>Cancelar</Button>
+          </div>
+        </Stack>
+      </form>
+    </Tile>
   );
 }

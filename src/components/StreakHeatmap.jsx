@@ -1,8 +1,9 @@
+import { Tile } from '@carbon/react';
+
 export default function StreakHeatmap({ checkins = [] }) {
   const today = new Date();
   const weeks = 16;
   const totalDays = weeks * 7;
-
   const checkinSet = new Set(checkins);
 
   const days = [];
@@ -10,7 +11,7 @@ export default function StreakHeatmap({ checkins = [] }) {
     const d = new Date(today);
     d.setDate(d.getDate() - i);
     const key = d.toISOString().slice(0, 10);
-    days.push({ date: key, active: checkinSet.has(key), day: d.getDay() });
+    days.push({ date: key, active: checkinSet.has(key) });
   }
 
   const grid = [];
@@ -30,8 +31,8 @@ export default function StreakHeatmap({ checkins = [] }) {
   });
 
   return (
-    <div className="heatmap">
-      <h4>Calendario de Check-ins</h4>
+    <div className="heatmap-container">
+      <h5>Calendario de Check-ins</h5>
       <div className="heatmap-months">
         {months.map((m, i) => (
           <span key={i} style={{ gridColumnStart: m.col + 1 }}>{m.label}</span>

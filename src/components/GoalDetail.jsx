@@ -1,14 +1,20 @@
 import { useState } from 'react';
+import {
+  Button,
+  Tile,
+  Tag,
+  ProgressBar,
+  NumberInput,
+  Stack,
+  InlineNotification,
+} from '@carbon/react';
+import { Edit, NotificationNew, NotificationOff, ArrowLeft, Checkmark } from '@carbon/react/icons';
 import { GOAL_TYPES, CATEGORIES } from '../utils/goalTypes';
 import StreakHeatmap from './StreakHeatmap';
 import EditGoalForm from './EditGoalForm';
 
 const typeIcons = { days: '🔥', numerical: '📊', percentage: '📈', yesno: '✅' };
-const VALID_TYPES = Object.keys(GOAL_TYPES);
-
-function safeTypeClass(type) {
-  return VALID_TYPES.includes(type) ? type : 'unknown';
-}
+const typeTagColor = { days: 'purple', numerical: 'teal', percentage: 'warm-gray', yesno: 'green' };
 
 function getDeadlineInfo(deadline) {
   if (!deadline) return null;
@@ -16,19 +22,19 @@ function getDeadlineInfo(deadline) {
   now.setHours(0, 0, 0, 0);
   const dl = new Date(deadline + 'T00:00:00');
   const diff = Math.ceil((dl - now) / (1000 * 60 * 60 * 24));
-  if (diff < 0) return { text: `Expirou ha ${Math.abs(diff)} dia(s)`, cls: 'deadline-expired' };
-  if (diff === 0) return { text: 'Prazo: Hoje!', cls: 'deadline-today' };
-  if (diff <= 3) return { text: `Prazo: ${diff} dia(s) restantes`, cls: 'deadline-soon' };
-  return { text: `Prazo: ${diff} dia(s) restantes`, cls: 'deadline-ok' };
+  if (diff < 0) return { text: `Expirou ha ${Math.abs(diff)} dia(s)`, kind: 'error' };
+  if (diff === 0) return { text: 'Prazo: Hoje!', kind: 'warning' };
+  if (diff <= 3) return { text: `Prazo: ${diff} dia(s) restantes`, kind: 'warning' };
+  return { text: `Prazo: ${diff} dia(s) restantes`, kind: 'info' };
 }
 
-function requestNotificationPermission() {
-  if (!('Notification' in window)) return Promise.resolve('denied');
+async function requestNotificationPermission() {
+  if (!('Notification' in window)) return 'denied';
   return Notification.requestPermission();
 }
 
 export default function GoalDetail({ goal, onUpdate, onEdit, onBack }) {
-  const [numValue, setNumValue] = useState('');
+  const [numValue, setNumValue] = useState(0);
   const [editing, setEditing] = useState(false);
 
   const today = new Date().toISOString().slice(0, 10);
@@ -36,29 +42,16 @@ export default function GoalDetail({ goal, onUpdate, onEdit, onBack }) {
   const dl = getDeadlineInfo(goal.deadline);
   const cat = CATEGORIES[goal.category] || CATEGORIES.other;
 
-  function handleDaysCheckin() {
-    onUpdate(goal.id, null);
-  }
+  function handleDaysCheckin() { onUpdate(goal.id, null); }
 
-  function handleNumericalAdd(e) {
+  function handleNumSubmit(e) {
     e.preventDefault();
-    const val = parseFloat(numValue);
-    if (isNaN(val)) return;
-    onUpdate(goal.id, val);
-    setNumValue('');
+    if (!numValue || numValue <= 0) return;
+    onUpdate(goal.id, numValue);
+    setNumValue(0);
   }
 
-  function handleYesNo(value) {
-    onUpdate(goal.id, value);
-  }
-
-  function handlePercentageAdd(e) {
-    e.preventDefault();
-    const val = parseFloat(numValue);
-    if (isNaN(val) || val <= 0) return;
-    onUpdate(goal.id, val);
-    setNumValue('');
-  }
+  function handleYesNo(value) { onUpdate(goal.id, value); }
 
   async function toggleReminders() {
     if (!goal.reminders) {
@@ -78,10 +71,10 @@ export default function GoalDetail({ goal, onUpdate, onEdit, onBack }) {
 
   if (editing) {
     return (
-      <div className="goal-detail" style={{ animation: 'scaleIn 0.3s ease-out' }}>
-        <button className="btn btn-back" onClick={() => setEditing(false)}>
-          ← Voltar
-        </button>
+      <div className="detail-view">
+        <Button kind="ghost" renderIcon={ArrowLeft} onClick={() => setEditing(false)} className="back-btn">
+          Voltar
+        </Button>
         <EditGoalForm goal={goal} onSave={handleEditSave} onCancel={() => setEditing(false)} />
       </div>
     );
@@ -92,173 +85,190 @@ export default function GoalDetail({ goal, onUpdate, onEdit, onBack }) {
     : null;
 
   return (
-    <div className="goal-detail">
+    <div className="detail-view">
       <div className="detail-top-bar">
-        <button className="btn btn-back" onClick={onBack}>
-          ← Voltar
-        </button>
-        <button className="btn btn-secondary btn-sm" onClick={() => setEditing(true)}>
+        <Button kind="ghost" renderIcon={ArrowLeft} onClick={onBack} className="back-btn">
+          Voltar
+        </Button>
+        <Button kind="tertiary" size="sm" renderIcon={Edit} onClick={() => setEditing(true)}>
           Editar
-        </button>
+        </Button>
       </div>
 
-      <div className="goal-detail-card">
-        <div className="goal-detail-header">
-          <div className="detail-badges">
-            <span className={`badge badge-${safeTypeClass(goal.type)}`}>
-              {typeIcons[goal.type]} {GOAL_TYPES[goal.type]?.label}
-            </span>
-            <span className="badge badge-category">{cat.icon} {cat.label}</span>
+      <Tile className="detail-card">
+        <Stack gap={5}>
+          {/* Header */}
+          <div className="detail-header">
+            <div className="detail-tags">
+              <Tag type={typeTagColor[goal.type] || 'gray'} size="sm">
+                {typeIcons[goal.type]} {GOAL_TYPES[goal.type]?.label}
+              </Tag>
+              <Tag type="cool-gray" size="sm">
+                {cat.icon} {cat.label}
+              </Tag>
+            </div>
+            <h2 className="detail-name">{goal.name}</h2>
+            {goal.description && <p className="detail-desc">{goal.description}</p>}
           </div>
-          <h2>{goal.name}</h2>
-          {goal.description && <p className="goal-desc">{goal.description}</p>}
-          {dl && <div className={`deadline-info ${dl.cls}`}>{dl.text}</div>}
-        </div>
 
-        <div className="goal-detail-progress">
+          {/* Deadline */}
+          {dl && (
+            <InlineNotification
+              kind={dl.kind}
+              title={dl.text}
+              hideCloseButton
+              lowContrast
+              className="deadline-notification"
+            />
+          )}
+
           {/* DAYS */}
           {goal.type === 'days' && (
-            <>
-              <div className="stat">
-                <span className="stat-value">{goal.progress.streak}</span>
-                <span className="stat-label">
+            <Stack gap={5} className="detail-progress-section">
+              <div className="big-stat">
+                <span className="big-stat-value">{goal.progress.streak}</span>
+                <span className="big-stat-label">
                   dia{goal.progress.streak !== 1 ? 's' : ''} seguidos
                 </span>
               </div>
-              <button
-                className="btn btn-primary btn-large"
+              <Button
+                kind="primary"
+                size="lg"
                 onClick={handleDaysCheckin}
                 disabled={checkedInToday}
+                renderIcon={checkedInToday ? Checkmark : undefined}
               >
-                {checkedInToday ? '✓ Check-in feito hoje' : '🔥 Marcar dia de hoje'}
-              </button>
-              <button
-                className={`btn btn-sm ${goal.reminders ? 'btn-success' : 'btn-secondary'}`}
+                {checkedInToday ? 'Check-in feito hoje' : 'Marcar dia de hoje'}
+              </Button>
+              <Button
+                kind={goal.reminders ? 'tertiary' : 'ghost'}
+                size="sm"
+                renderIcon={goal.reminders ? NotificationNew : NotificationOff}
                 onClick={toggleReminders}
               >
-                {goal.reminders ? '🔔 Lembretes ativos' : '🔕 Ativar lembretes'}
-              </button>
+                {goal.reminders ? 'Lembretes ativos' : 'Ativar lembretes'}
+              </Button>
               <StreakHeatmap checkins={goal.progress.checkins || []} />
-            </>
+            </Stack>
           )}
 
           {/* NUMERICAL */}
           {goal.type === 'numerical' && (
-            <>
-              <div className="stat">
-                <span className="stat-value">
+            <Stack gap={5} className="detail-progress-section">
+              <div className="big-stat">
+                <span className="big-stat-value">
                   {goal.progress.total}{goal.unit ? ` ${goal.unit}` : ''}
                 </span>
-                <span className="stat-label">total acumulado</span>
+                <span className="big-stat-label">total acumulado</span>
               </div>
-              <form className="inline-form" onSubmit={handleNumericalAdd}>
-                <input
-                  type="number"
-                  step="any"
+              <form onSubmit={handleNumSubmit} className="inline-input-form">
+                <NumberInput
+                  id="num-input"
+                  label=""
+                  hideLabel
                   value={numValue}
-                  onChange={(e) => setNumValue(e.target.value)}
-                  placeholder={`Valor${goal.unit ? ' em ' + goal.unit : ''}`}
+                  onChange={(e, { value }) => setNumValue(value)}
+                  min={0}
+                  step={1}
+                  size="md"
                 />
-                <button type="submit" className="btn btn-primary">Adicionar</button>
+                <Button type="submit" kind="primary" size="md">Adicionar</Button>
               </form>
-              {goal.progress.entries?.length > 0 && (
-                <div className="history">
-                  <h4>Historico recente</h4>
-                  <ul>
-                    {[...goal.progress.entries].reverse().slice(0, 10).map((e, i) => (
-                      <li key={i}>
-                        {e.date} — <strong>{e.value}{goal.unit ? ' ' + goal.unit : ''}</strong>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </>
+              <HistoryList entries={goal.progress.entries} unit={goal.unit} />
+            </Stack>
           )}
 
           {/* PERCENTAGE */}
           {goal.type === 'percentage' && (
-            <>
-              <div className="stat">
-                <span className="stat-value">{pct}%</span>
-                <span className="stat-label">
+            <Stack gap={5} className="detail-progress-section">
+              <div className="big-stat">
+                <span className="big-stat-value">{pct}%</span>
+                <span className="big-stat-label">
                   {goal.progress.current || 0} / {goal.target}{goal.unit ? ` ${goal.unit}` : ''}
                 </span>
               </div>
-              <div className="progress-bar-wrapper progress-bar-large">
-                <div className="progress-bar">
-                  <div
-                    className="progress-bar-fill"
-                    style={{ width: `${Math.min(pct, 100)}%` }}
-                  />
-                </div>
-              </div>
-              {pct < 100 && (
-                <form className="inline-form" onSubmit={handlePercentageAdd}>
-                  <input
-                    type="number"
-                    step="any"
-                    min="0"
+              <ProgressBar
+                label={`${goal.progress.current || 0} de ${goal.target}${goal.unit ? ' ' + goal.unit : ''}`}
+                value={Math.min(pct, 100)}
+                className="detail-progress-bar"
+              />
+              {pct >= 100 ? (
+                <InlineNotification
+                  kind="success"
+                  title="Meta concluida!"
+                  subtitle="Parabens pelo seu progresso."
+                  hideCloseButton
+                  lowContrast
+                />
+              ) : (
+                <form onSubmit={handleNumSubmit} className="inline-input-form">
+                  <NumberInput
+                    id="pct-input"
+                    label=""
+                    hideLabel
                     value={numValue}
-                    onChange={(e) => setNumValue(e.target.value)}
-                    placeholder={`Adicionar${goal.unit ? ' ' + goal.unit : ''}`}
+                    onChange={(e, { value }) => setNumValue(value)}
+                    min={0}
+                    step={1}
+                    size="md"
                   />
-                  <button type="submit" className="btn btn-primary">Adicionar</button>
+                  <Button type="submit" kind="primary" size="md">Adicionar</Button>
                 </form>
               )}
-              {pct >= 100 && (
-                <div className="goal-complete-banner">🎉 Meta concluida!</div>
-              )}
-              {goal.progress.entries?.length > 0 && (
-                <div className="history">
-                  <h4>Historico recente</h4>
-                  <ul>
-                    {[...goal.progress.entries].reverse().slice(0, 10).map((e, i) => (
-                      <li key={i}>
-                        {e.date} — <strong>+{e.value}{goal.unit ? ' ' + goal.unit : ''}</strong>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </>
+              <HistoryList entries={goal.progress.entries} unit={goal.unit} prefix="+" />
+            </Stack>
           )}
 
           {/* YESNO */}
           {goal.type === 'yesno' && (
-            <>
-              <div className="stat">
-                <span className={`stat-value ${goal.progress.completed ? 'completed' : 'pending'}`}>
+            <Stack gap={5} className="detail-progress-section">
+              <div className="big-stat">
+                <span className={`big-stat-value ${goal.progress.completed ? 'completed' : 'pending'}`}>
                   {goal.progress.completed ? '✓ Concluido' : '⏳ Pendente'}
                 </span>
               </div>
-              <div className="yesno-buttons">
-                <button
-                  className={`btn btn-large ${goal.progress.completed ? 'btn-success' : 'btn-primary'}`}
+              <div className="yesno-actions">
+                <Button
+                  kind={goal.progress.completed ? 'primary' : 'tertiary'}
+                  size="lg"
                   onClick={() => handleYesNo(true)}
                 >
                   Sim, concluido!
-                </button>
-                <button className="btn btn-large btn-secondary" onClick={() => handleYesNo(false)}>
+                </Button>
+                <Button kind="secondary" size="lg" onClick={() => handleYesNo(false)}>
                   Ainda nao
-                </button>
+                </Button>
               </div>
               {goal.progress.history?.length > 0 && (
-                <div className="history">
-                  <h4>Historico recente</h4>
-                  <ul>
+                <div className="history-section">
+                  <h5>Historico recente</h5>
+                  <ul className="history-list">
                     {[...goal.progress.history].reverse().slice(0, 10).map((e, i) => (
-                      <li key={i}>
-                        {e.date} — {e.value ? '✓ Sim' : '✗ Nao'}
-                      </li>
+                      <li key={i}>{e.date} — {e.value ? '✓ Sim' : '✗ Nao'}</li>
                     ))}
                   </ul>
                 </div>
               )}
-            </>
+            </Stack>
           )}
-        </div>
-      </div>
+        </Stack>
+      </Tile>
+    </div>
+  );
+}
+
+function HistoryList({ entries, unit, prefix = '' }) {
+  if (!entries?.length) return null;
+  return (
+    <div className="history-section">
+      <h5>Historico recente</h5>
+      <ul className="history-list">
+        {[...entries].reverse().slice(0, 10).map((e, i) => (
+          <li key={i}>
+            {e.date} — <strong>{prefix}{e.value}{unit ? ' ' + unit : ''}</strong>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
