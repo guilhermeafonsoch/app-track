@@ -29,16 +29,18 @@ export default function AddGoalForm({ onAdd, onCancel }) {
           onChange={(e) => setName(e.target.value)}
           placeholder="Ex: Parar de fumar"
           required
+          maxLength={100}
         />
       </label>
 
       <label>
-        Descrição
+        Descricao
         <textarea
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder="Descreva sua meta..."
           rows={3}
+          maxLength={500}
         />
       </label>
 
@@ -61,6 +63,7 @@ export default function AddGoalForm({ onAdd, onCancel }) {
             value={unit}
             onChange={(e) => setUnit(e.target.value)}
             placeholder="Ex: kcal, km, litros"
+            maxLength={20}
           />
         </label>
       )}

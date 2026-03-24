@@ -7,6 +7,12 @@ const typeIcons = {
   yesno: '✅',
 };
 
+const VALID_TYPES = Object.keys(GOAL_TYPES);
+
+function safeTypeClass(type) {
+  return VALID_TYPES.includes(type) ? type : 'unknown';
+}
+
 export default function GoalDetail({ goal, onUpdate, onBack }) {
   const [numValue, setNumValue] = useState('');
 
@@ -37,7 +43,7 @@ export default function GoalDetail({ goal, onUpdate, onBack }) {
 
       <div className="goal-detail-card">
         <div className="goal-detail-header">
-          <span className={`badge badge-${goal.type}`}>
+          <span className={`badge badge-${safeTypeClass(goal.type)}`}>
             {typeIcons[goal.type]} {GOAL_TYPES[goal.type]?.label}
           </span>
           <h2>{goal.name}</h2>
